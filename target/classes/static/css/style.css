@@ -496,11 +496,11 @@ table.table-x tbody tr:hover { background: var(--surface-2); }
 .btn:hover { text-decoration: none; }
 .btn:active { transform: translateY(1px); }
 
-.btn--ink { --btn-bg: var(--ink); --btn-fg: #fff; --btn-bd: var(--ink); }
-.btn--ink:hover { --btn-bg: #1C2E4D; --btn-bd: #1C2E4D; color: #fff; }
+.btn--ink { --btn-bg: var(--ink); --btn-fg: var(--paper); --btn-bd: var(--ink); }
+.btn--ink:hover { --btn-bg: var(--ink-4); --btn-bd: var(--ink-2); color: var(--cobalt-dk); }
 
 .btn--line { --btn-bg: var(--surface); --btn-fg: var(--ink-2); --btn-bd: var(--line-2); }
-.btn--line:hover { --btn-bg: var(--surface-2); --btn-bd: var(--ink-4); color: var(--ink); }
+.btn--line:hover { --btn-bg: var(--cobalt-dk); --btn-bd: var(--ink-4); color: var(--paper); }
 
 .btn--cobalt { --btn-bg: var(--cobalt); --btn-fg: #fff; --btn-bd: var(--cobalt); }
 .btn--cobalt:hover { --btn-bg: var(--cobalt-dk); --btn-bd: var(--cobalt-dk); color: #fff; }
