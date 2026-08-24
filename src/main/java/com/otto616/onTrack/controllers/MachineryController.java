@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/provider/{providerId}/machinery")
@@ -34,8 +35,10 @@ public class MachineryController {
     @GetMapping
     public String listMachinery(@PathVariable Long providerId, Model model) {
         Provider provider = providerRepository.findById(providerId).orElseThrow();
+        List<Machinery> machineries = machineryRepository.findByProviderId(providerId).stream()
+                .filter(Machinery::isActive).collect(Collectors.toList());
         model.addAttribute("provider", provider);
-        model.addAttribute("machineries", machineryRepository.findByProviderId(providerId));
+        model.addAttribute("machineries", machineries);
         return "machinery";
     }
 
@@ -86,12 +89,28 @@ public class MachineryController {
 
     @GetMapping("/{machineryId}/delete")
     public String deleteMachinery(@PathVariable Long providerId, @PathVariable Long machineryId) {
+        Machinery machinery = machineryRepository.findById(machineryId).orElseThrow();
+        machinery.setActive(false);
+        machineryRepository.save(machinery);
+        return "redirect:/provider/" + providerId + "/machinery";
+    }
+
+    @GetMapping("/{machineryId}/restore")
+    public String restoreMachinery(@PathVariable Long providerId, @PathVariable Long machineryId) {
+        Machinery machinery = machineryRepository.findById(machineryId).orElseThrow();
+        machinery.setActive(true);
+        machineryRepository.save(machinery);
+        return "redirect:/providers/trash";
+    }
+
+    @GetMapping("/{machineryId}/hard-delete")
+    public String hardDeleteMachinery(@PathVariable Long providerId, @PathVariable Long machineryId) {
         List<ProjectAssignment> assignments = projectAssignmentRepository.findByMachineryIdOrderByStartDateDesc(machineryId);
         projectAssignmentRepository.deleteAll(assignments);
         List<ChecklistDocument> docs = checklistRepository.findByMachineryId(machineryId);
         checklistRepository.deleteAll(docs);
         machineryRepository.deleteById(machineryId);
-        return "redirect:/provider/" + providerId + "/machinery";
+        return "redirect:/providers/trash";
     }
 
     @GetMapping("/{machineryId}/checklist")
@@ -126,11 +145,12 @@ public class MachineryController {
 
     @PostMapping("/{machineryId}/checklist")
     public String saveMachineryChecklist(@PathVariable Long providerId, @PathVariable Long machineryId, @ModelAttribute ChecklistForm form) {
-        for (ChecklistDocument doc : form.getDocuments()) {
-            ChecklistDocument existingDoc = checklistRepository.findById(doc.getId()).orElseThrow();
-            existingDoc.setReceived(doc.isReceived());
-            existingDoc.setExpirationDate(doc.getExpirationDate());
-            checklistRepository.save(existingDoc);
+        if (form.getDocuments() != null) {
+            for (ChecklistDocument doc : form.getDocuments()) {
+                ChecklistDocument existingDoc = checklistRepository.findById(doc.getId()).orElseThrow();
+                existingDoc.setReceived(doc.isReceived());
+                checklistRepository.save(existingDoc);
+            }
         }
         return "redirect:/provider/" + providerId + "/machinery/" + machineryId + "/checklist";
     }

@@ -13,6 +13,8 @@ public class Machinery {
     private String serialNumber;
     private String internalCode;
 
+    private boolean active = true;
+
     @ManyToOne
     private Provider provider;
 
@@ -32,4 +34,7 @@ public class Machinery {
 
     public Provider getProvider() { return provider; }
     public void setProvider(Provider provider) { this.provider = provider; }
+
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
 }

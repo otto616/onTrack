@@ -14,6 +14,8 @@ public class Worker {
     private String phone;
     private String socialSecurity;
 
+    private boolean active = true;
+
     @ManyToOne
     private Provider provider;
 
@@ -36,4 +38,7 @@ public class Worker {
 
     public Provider getProvider() { return provider; }
     public void setProvider(Provider provider) { this.provider = provider; }
+
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
 }

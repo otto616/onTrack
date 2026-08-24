@@ -38,8 +38,15 @@
     <div class="pagehead">
         <div>
             <span class="eyebrow" th:text="${document.provider.name}">Proveïdor</span>
-            <h1 class="pagehead__title" th:text="${document.documentType.name}">Document</h1>
-            <p class="pagehead__sub">Històric de versions i control d'estat.</p>
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <h1 class="pagehead__title" th:text="${document.documentType.name}">Document</h1>
+                <a th:if="${document.documentType.verificationUrl != null and !document.documentType.verificationUrl.isEmpty()}" th:href="${document.documentType.verificationUrl}" target="_blank" rel="noopener" class="tag" style="margin-top: 4px;">URL de verificació oficial &nearr;</a>
+            </div>
+            <p class="pagehead__sub" style="margin-top: 8px;">
+                Històric de versions. Estat actual del document:
+                <span th:if="${document.received}" class="pill pill--ok" style="font-size: 11px;">Validat</span>
+                <span th:unless="${document.received}" class="pill pill--warn" style="font-size: 11px;">Pendent de validació</span>
+            </p>
         </div>
     </div>
 
@@ -47,31 +54,26 @@
         <div class="panel__head">
             <div th:if="${editVersion == null}">
                 <span class="eyebrow">Edició i noves versions</span>
-                <div class="panel__title">Actualitza l'estat o puja un nou arxiu</div>
+                <div class="panel__title">Afegeix nous arxius al document</div>
             </div>
             <div th:if="${editVersion != null}">
                 <span class="eyebrow" style="color: var(--cobalt);">Correcció d'errors</span>
-                <div class="panel__title">Edita un registre anterior</div>
+                <div class="panel__title">Estàs editant un registre existent</div>
             </div>
             <a th:if="${editVersion != null}" th:href="@{/document/{id}/history(id=${document.id})}" class="btn btn--sm" style="border: 1px solid var(--danger); color: var(--danger); background-color: var(--danger-bg);">Cancel·la l'edició</a>
         </div>
 
-        <form th:action="${editVersion != null} ? @{/document/version/{vid}/edit(vid=${editVersion.id})} : @{/document/{id}/history/upload(id=${document.id})}" method="post" enctype="multipart/form-data" class="panel__body">
+        <form th:if="${editVersion == null}" th:action="@{/document/{id}/history/upload(id=${document.id})}" method="post" enctype="multipart/form-data" class="panel__body">
             <div class="formgrid">
-
                 <div class="fg-5">
-                    <label class="field__label">Selecciona l'arxiu (opcional)</label>
-                    <input type="file" name="file" class="form-control" id="fileInput" accept=".pdf,.png,.jpg,.jpeg">
-                    <div id="fileDisplay" style="display: none; margin-top: 8px; font-size: 13.5px; font-weight: 600; color: var(--cobalt); align-items: center; gap: 6px;">
-                        📄 Arxiu preparat: <span id="fileNameSpan" style="color: var(--ink);"></span>
-                    </div>
+                    <label class="field__label">Selecciona els arxius (obligatori)</label>
+                    <input type="file" name="files" class="form-control" accept=".pdf,.png,.jpg,.jpeg" multiple required>
+                    <p class="field__hint">Pots seleccionar múltiples fitxers (ex. anvers i revers).</p>
                 </div>
-
                 <div class="fg-3" th:if="${document.documentType.expires}">
                     <label class="field__label">Data de caducitat</label>
-                    <input type="date" name="expirationDate" class="form-control" th:value="${editVersion != null ? editVersion.expirationDate : document.expirationDate}">
+                    <input type="date" name="expirationDate" class="form-control" th:value="${document.expirationDate}">
                 </div>
-
                 <div th:class="${document.documentType.expires ? 'fg-2 field--check' : 'fg-4 field--check'}">
                     <span class="field__label field__label--ghost" aria-hidden="true"></span>
                     <label class="check-inline">
@@ -79,12 +81,38 @@
                         <span>Document validat</span>
                     </label>
                 </div>
-
                 <div th:class="${document.documentType.expires ? 'fg-2' : 'fg-3'}">
                     <label class="field__label field__label--ghost" aria-hidden="true"></label>
-                    <button type="submit" class="btn btn--ink" style="width: 100%;" th:text="${editVersion != null ? 'Desa els canvis' : 'Desa'}">Desa</button>
+                    <button type="submit" class="btn btn--ink" style="width: 100%;">Puja-ho</button>
                 </div>
+            </div>
+        </form>
 
+        <form th:if="${editVersion != null}" th:action="@{/document/version/{vid}/edit(vid=${editVersion.id})}" method="post" enctype="multipart/form-data" class="panel__body">
+            <div class="formgrid">
+                <div class="fg-3">
+                    <label class="field__label">Nom del document</label>
+                    <input type="text" name="originalFileName" class="form-control" th:value="${editVersion.originalFileName}" required>
+                </div>
+                <div class="fg-3">
+                    <label class="field__label">Nou arxiu (opcional)</label>
+                    <input type="file" name="file" class="form-control" accept=".pdf,.png,.jpg,.jpeg">
+                </div>
+                <div class="fg-2" th:if="${document.documentType.expires}">
+                    <label class="field__label">Data de caducitat</label>
+                    <input type="date" name="expirationDate" class="form-control" th:value="${editVersion.expirationDate}">
+                </div>
+                <div th:class="${document.documentType.expires ? 'fg-2 field--check' : 'fg-2 field--check'}">
+                    <span class="field__label field__label--ghost" aria-hidden="true"></span>
+                    <label class="check-inline">
+                        <input class="form-check-input" type="checkbox" name="received" th:checked="${document.received}">
+                        <span>Validat</span>
+                    </label>
+                </div>
+                <div class="fg-2">
+                    <label class="field__label field__label--ghost" aria-hidden="true"></label>
+                    <button type="submit" class="btn btn--ink" style="width: 100%;">Desa</button>
+                </div>
             </div>
         </form>
     </div>
@@ -138,25 +166,6 @@
         <span>Gestor documental intern</span>
     </div>
 </footer>
-
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const fileInput = document.getElementById('fileInput');
-        const fileDisplay = document.getElementById('fileDisplay');
-        const fileNameSpan = document.getElementById('fileNameSpan');
-
-        if (fileInput && fileDisplay && fileNameSpan) {
-            fileInput.addEventListener('change', function() {
-                if (this.files && this.files.length > 0) {
-                    fileNameSpan.textContent = this.files[0].name;
-                    fileDisplay.style.display = 'flex';
-                } else {
-                    fileDisplay.style.display = 'none';
-                }
-            });
-        }
-    });
-</script>
 
 </body>
 </html>
