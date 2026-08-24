@@ -111,9 +111,6 @@ public class ChecklistDocument {
         if (exempt) {
             return "EXEMPT";
         }
-        if (!received) {
-            return "PENDING";
-        }
         if (expirationDate != null) {
             LocalDate today = LocalDate.now();
             if (expirationDate.isBefore(today)) {
@@ -122,6 +119,9 @@ public class ChecklistDocument {
             if (!expirationDate.isAfter(today.plusDays(30))) {
                 return "EXPIRING_SOON";
             }
+        }
+        if (!received) {
+            return "PENDING";
         }
         return "OK";
     }

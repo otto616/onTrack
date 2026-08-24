@@ -9,7 +9,10 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/provider/{providerId}/workers")
@@ -34,8 +37,18 @@ public class WorkerController {
     @GetMapping
     public String listWorkers(@PathVariable Long providerId, Model model) {
         Provider provider = providerRepository.findById(providerId).orElseThrow();
+        List<Worker> workers = workerRepository.findByProviderId(providerId).stream()
+                .filter(Worker::isActive).collect(Collectors.toList());
+
+        Map<Long, Integer> projectCounts = new HashMap<>();
+        for (Worker w : workers) {
+            int count = projectAssignmentRepository.findByWorkerIdOrderByStartDateDesc(w.getId()).size();
+            projectCounts.put(w.getId(), count);
+        }
+
         model.addAttribute("provider", provider);
-        model.addAttribute("workers", workerRepository.findByProviderId(providerId));
+        model.addAttribute("workers", workers);
+        model.addAttribute("projectCounts", projectCounts);
         return "workers";
     }
 
@@ -87,12 +100,28 @@ public class WorkerController {
 
     @GetMapping("/{workerId}/delete")
     public String deleteWorker(@PathVariable Long providerId, @PathVariable Long workerId) {
+        Worker worker = workerRepository.findById(workerId).orElseThrow();
+        worker.setActive(false);
+        workerRepository.save(worker);
+        return "redirect:/provider/" + providerId + "/workers";
+    }
+
+    @GetMapping("/{workerId}/restore")
+    public String restoreWorker(@PathVariable Long providerId, @PathVariable Long workerId) {
+        Worker worker = workerRepository.findById(workerId).orElseThrow();
+        worker.setActive(true);
+        workerRepository.save(worker);
+        return "redirect:/providers/trash";
+    }
+
+    @GetMapping("/{workerId}/hard-delete")
+    public String hardDeleteWorker(@PathVariable Long providerId, @PathVariable Long workerId) {
         List<ProjectAssignment> assignments = projectAssignmentRepository.findByWorkerIdOrderByStartDateDesc(workerId);
         projectAssignmentRepository.deleteAll(assignments);
         List<ChecklistDocument> docs = checklistRepository.findByWorkerId(workerId);
         checklistRepository.deleteAll(docs);
         workerRepository.deleteById(workerId);
-        return "redirect:/provider/" + providerId + "/workers";
+        return "redirect:/providers/trash";
     }
 
     @GetMapping("/{workerId}/checklist")
@@ -127,11 +156,12 @@ public class WorkerController {
 
     @PostMapping("/{workerId}/checklist")
     public String saveWorkerChecklist(@PathVariable Long providerId, @PathVariable Long workerId, @ModelAttribute ChecklistForm form) {
-        for (ChecklistDocument doc : form.getDocuments()) {
-            ChecklistDocument existingDoc = checklistRepository.findById(doc.getId()).orElseThrow();
-            existingDoc.setReceived(doc.isReceived());
-            existingDoc.setExpirationDate(doc.getExpirationDate());
-            checklistRepository.save(existingDoc);
+        if (form.getDocuments() != null) {
+            for (ChecklistDocument doc : form.getDocuments()) {
+                ChecklistDocument existingDoc = checklistRepository.findById(doc.getId()).orElseThrow();
+                existingDoc.setReceived(doc.isReceived());
+                checklistRepository.save(existingDoc);
+            }
         }
         return "redirect:/provider/" + providerId + "/workers/" + workerId + "/checklist";
     }

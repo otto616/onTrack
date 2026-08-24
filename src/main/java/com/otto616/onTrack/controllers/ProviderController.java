@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Controller
 public class ProviderController {
@@ -48,24 +49,14 @@ public class ProviderController {
         this.projectAssignmentRepository = projectAssignmentRepository;
     }
 
-    public static class SearchResult {
-        public String type;
-        public String name;
-        public String detail;
-        public String url;
-    }
-
     @GetMapping("/api/search")
     @ResponseBody
     public List<SearchResult> globalSearch(@RequestParam("q") String q) {
         List<SearchResult> results = new ArrayList<>();
-        if (q == null || q.isBlank()) {
-            return results;
-        }
+        if (q == null || q.isBlank()) return results;
 
-        List<Provider> providers = providerRepository.findByNameContainingIgnoreCaseOrTaxIdContainingIgnoreCase(q, q)
+        List<Provider> providers = providerRepository.findByNameContainingIgnoreCaseOrTaxIdContainingIgnoreCaseOrderByNameAsc(q, q)
                 .stream().filter(Provider::isActive).toList();
-
         for (Provider p : providers) {
             SearchResult r = new SearchResult();
             r.type = "Proveïdor";
@@ -75,7 +66,8 @@ public class ProviderController {
             results.add(r);
         }
 
-        List<Worker> workers = workerRepository.findByNameContainingIgnoreCaseOrDniContainingIgnoreCase(q, q);
+        List<Worker> workers = workerRepository.findByNameContainingIgnoreCaseOrDniContainingIgnoreCase(q, q).stream()
+                .filter(Worker::isActive).toList();
         for (Worker w : workers) {
             SearchResult r = new SearchResult();
             r.type = "Treballador";
@@ -85,7 +77,8 @@ public class ProviderController {
             results.add(r);
         }
 
-        List<Machinery> machines = machineryRepository.findByNameContainingIgnoreCaseOrInternalCodeContainingIgnoreCaseOrSerialNumberContainingIgnoreCase(q, q, q);
+        List<Machinery> machines = machineryRepository.findByNameContainingIgnoreCaseOrInternalCodeContainingIgnoreCaseOrSerialNumberContainingIgnoreCase(q, q, q).stream()
+                .filter(Machinery::isActive).toList();
         for (Machinery m : machines) {
             SearchResult r = new SearchResult();
             r.type = "Maquinària";
@@ -98,6 +91,13 @@ public class ProviderController {
         return results;
     }
 
+    public static class SearchResult {
+        public String type;
+        public String name;
+        public String detail;
+        public String url;
+    }
+
     @GetMapping("/")
     public String listProviders(@RequestParam(value = "search", required = false) String search, Model model) {
         LocalDate today = LocalDate.now();
@@ -107,10 +107,10 @@ public class ProviderController {
 
         List<Provider> providers;
         if (search != null && !search.isEmpty()) {
-            providers = providerRepository.findByNameContainingIgnoreCaseOrTaxIdContainingIgnoreCase(search, search)
+            providers = providerRepository.findByNameContainingIgnoreCaseOrTaxIdContainingIgnoreCaseOrderByNameAsc(search, search)
                     .stream().filter(Provider::isActive).toList();
         } else {
-            providers = providerRepository.findByIsActiveTrue();
+            providers = providerRepository.findByIsActiveTrueOrderByNameAsc();
         }
 
         Map<Long, Long> pendingMap = new HashMap<>();
@@ -140,7 +140,6 @@ public class ProviderController {
     @PostMapping("/provider/new")
     public String saveProvider(@ModelAttribute Provider provider) {
         providerRepository.save(provider);
-
         List<DocumentType> requiredDocs = documentTypeRepository.findByProviderType(provider.getProviderType())
                 .stream().filter(d -> d.getCategory() == Enums.DocumentCategory.COMPANY).toList();
 
@@ -151,7 +150,6 @@ public class ProviderController {
             chk.setReceived(false);
             checklistRepository.save(chk);
         }
-
         return "redirect:/";
     }
 
@@ -182,7 +180,9 @@ public class ProviderController {
 
     @GetMapping("/providers/trash")
     public String viewTrash(Model model) {
-        model.addAttribute("providers", providerRepository.findByIsActiveFalse());
+        model.addAttribute("providers", providerRepository.findByIsActiveFalseOrderByNameAsc());
+        model.addAttribute("deletedWorkers", workerRepository.findAll().stream().filter(w -> !w.isActive()).collect(Collectors.toList()));
+        model.addAttribute("deletedMachineries", machineryRepository.findAll().stream().filter(m -> !m.isActive()).collect(Collectors.toList()));
         return "provider-trash";
     }
 
@@ -197,16 +197,12 @@ public class ProviderController {
     private void performHardDelete(Long providerId) {
         List<ProjectAssignment> assignments = projectAssignmentRepository.findByProviderIdOrderByStartDateDesc(providerId);
         projectAssignmentRepository.deleteAll(assignments);
-
         List<ChecklistDocument> docs = checklistRepository.findByProviderId(providerId);
         checklistRepository.deleteAll(docs);
-
         List<Worker> workers = workerRepository.findByProviderId(providerId);
         workerRepository.deleteAll(workers);
-
         List<Machinery> machineries = machineryRepository.findByProviderId(providerId);
         machineryRepository.deleteAll(machineries);
-
         providerRepository.deleteById(providerId);
     }
 
@@ -218,10 +214,25 @@ public class ProviderController {
 
     @GetMapping("/providers/trash/empty")
     public String emptyTrash() {
-        List<Provider> trash = providerRepository.findByIsActiveFalse();
-        for (Provider p : trash) {
+        List<Worker> trashWorkers = workerRepository.findAll().stream().filter(w -> !w.isActive()).collect(Collectors.toList());
+        for (Worker w : trashWorkers) {
+            projectAssignmentRepository.deleteAll(projectAssignmentRepository.findByWorkerIdOrderByStartDateDesc(w.getId()));
+            checklistRepository.deleteAll(checklistRepository.findByWorkerId(w.getId()));
+            workerRepository.delete(w);
+        }
+
+        List<Machinery> trashMachinery = machineryRepository.findAll().stream().filter(m -> !m.isActive()).collect(Collectors.toList());
+        for (Machinery m : trashMachinery) {
+            projectAssignmentRepository.deleteAll(projectAssignmentRepository.findByMachineryIdOrderByStartDateDesc(m.getId()));
+            checklistRepository.deleteAll(checklistRepository.findByMachineryId(m.getId()));
+            machineryRepository.delete(m);
+        }
+
+        List<Provider> trashProviders = providerRepository.findByIsActiveFalseOrderByNameAsc();
+        for (Provider p : trashProviders) {
             performHardDelete(p.getId());
         }
+
         return "redirect:/providers/trash";
     }
 
@@ -258,11 +269,12 @@ public class ProviderController {
 
     @PostMapping("/provider/{id}/checklist")
     public String saveChecklist(@PathVariable Long id, @ModelAttribute ChecklistForm form) {
-        for (ChecklistDocument doc : form.getDocuments()) {
-            ChecklistDocument existingDoc = checklistRepository.findById(doc.getId()).orElseThrow();
-            existingDoc.setReceived(doc.isReceived());
-            existingDoc.setExpirationDate(doc.getExpirationDate());
-            checklistRepository.save(existingDoc);
+        if (form.getDocuments() != null) {
+            for (ChecklistDocument doc : form.getDocuments()) {
+                ChecklistDocument existingDoc = checklistRepository.findById(doc.getId()).orElseThrow();
+                existingDoc.setReceived(doc.isReceived());
+                checklistRepository.save(existingDoc);
+            }
         }
         return "redirect:/provider/" + id + "/checklist";
     }
@@ -287,32 +299,34 @@ public class ProviderController {
 
     @PostMapping("/document/{id}/history/upload")
     public String saveVersion(@PathVariable Long id,
-                              @RequestParam(value = "file", required = false) MultipartFile file,
+                              @RequestParam(value = "files", required = true) List<MultipartFile> files,
                               @RequestParam(value = "expirationDate", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate expirationDate,
                               @RequestParam(value = "received", defaultValue = "false") boolean received) throws IOException {
         ChecklistDocument doc = checklistRepository.findById(id).orElseThrow();
-        DocumentVersion version = new DocumentVersion();
 
-        if (file != null && !file.isEmpty()) {
-            String uploadDir = "uploads/";
-            Files.createDirectories(Paths.get(uploadDir));
-            String uniquePrefix = System.currentTimeMillis() + "_";
-            String storedFileName = id + "_" + uniquePrefix + file.getOriginalFilename();
-            Path path = Paths.get(uploadDir + storedFileName);
-            Files.write(path, file.getBytes());
+        if (files != null && !files.isEmpty()) {
+            for (MultipartFile file : files) {
+                if (file.isEmpty()) continue;
 
-            version.setFileName(storedFileName);
-            version.setOriginalFileName(file.getOriginalFilename());
-            doc.setFileName(storedFileName);
-        }
+                DocumentVersion version = new DocumentVersion();
+                String uploadDir = "uploads/";
+                Files.createDirectories(Paths.get(uploadDir));
+                String uniquePrefix = System.currentTimeMillis() + "_";
+                String storedFileName = id + "_" + uniquePrefix + file.getOriginalFilename();
+                Path path = Paths.get(uploadDir + storedFileName);
+                Files.write(path, file.getBytes());
 
-        version.setChecklistDocument(doc);
-        version.setUploadDate(LocalDate.now());
-        version.setExpirationDate(expirationDate);
-        version = documentVersionRepository.save(version);
+                version.setFileName(storedFileName);
+                version.setOriginalFileName(file.getOriginalFilename());
+                version.setChecklistDocument(doc);
+                version.setUploadDate(LocalDate.now());
+                version.setExpirationDate(expirationDate);
+                version = documentVersionRepository.save(version);
 
-        if (!doc.getVersions().contains(version)) {
-            doc.getVersions().add(version);
+                if (!doc.getVersions().contains(version)) {
+                    doc.getVersions().add(version);
+                }
+            }
         }
 
         doc.setReceived(received);
@@ -361,6 +375,7 @@ public class ProviderController {
 
     @PostMapping("/document/version/{versionId}/edit")
     public String updateVersion(@PathVariable Long versionId,
+                                @RequestParam(value = "originalFileName", required = true) String originalFileName,
                                 @RequestParam(value = "file", required = false) MultipartFile file,
                                 @RequestParam(value = "expirationDate", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate expirationDate,
                                 @RequestParam(value = "received", defaultValue = "false") boolean received) throws IOException {
@@ -377,10 +392,9 @@ public class ProviderController {
             Files.write(path, file.getBytes());
 
             version.setFileName(storedFileName);
-            version.setOriginalFileName(file.getOriginalFilename());
-            doc.setFileName(storedFileName);
         }
 
+        version.setOriginalFileName(originalFileName);
         version.setExpirationDate(expirationDate);
         documentVersionRepository.save(version);
 

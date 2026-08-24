@@ -129,7 +129,20 @@
         const endInput = document.getElementById('endDateInput');
         const suggestions = document.getElementById('projectSuggestions');
 
+        if (startInput && endInput) {
+            startInput.addEventListener('change', function() {
+                endInput.min = this.value;
+            });
+        }
+
         if (nameInput) {
+            nameInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && suggestions.style.display === 'block' && suggestions.children.length > 0) {
+                    e.preventDefault();
+                    suggestions.children[0].querySelector('button').click();
+                }
+            });
+
             nameInput.addEventListener('input', function() {
                 const query = this.value.trim();
                 if (query.length < 2) {
@@ -148,12 +161,15 @@
                                 li.innerHTML = `
                                     <button type="button" class="dropdown-item" style="padding: 10px 16px; text-align: left; width: 100%; border: none; background: transparent; cursor: pointer;">
                                         <span style="font-weight: 600; color: var(--ink); display: block;">${item.name}</span>
-                                        <span style="font-size: 11px; color: var(--ink-3);">Click per autocompletar dates</span>
+                                        <span style="font-size: 11px; color: var(--ink-3);">Prem Intro per autocompletar dates</span>
                                     </button>
                                 `;
                                 li.querySelector('button').addEventListener('click', function() {
                                     nameInput.value = item.name;
-                                    if (item.startDate) startInput.value = item.startDate;
+                                    if (item.startDate) {
+                                        startInput.value = item.startDate;
+                                        endInput.min = item.startDate;
+                                    }
                                     if (item.endDate) endInput.value = item.endDate;
                                     suggestions.style.display = 'none';
                                 });

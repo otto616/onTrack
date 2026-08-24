@@ -35,21 +35,23 @@
 
     <div class="pagehead">
         <div>
-            <span class="eyebrow" style="color: var(--danger);">Administració</span>
-            <h1 class="pagehead__title">Paperera de proveïdors</h1>
-            <p class="pagehead__sub">Empreses esborrades temporalment. Es poden restaurar per recuperar-ne l'accés.</p>
+            <span class="eyebrow" style="color: var(--danger);">Administració Global</span>
+            <h1 class="pagehead__title">Paperera de Recursos</h1>
+            <p class="pagehead__sub">Elements esborrats temporalment. Pots restaurar-los o destruir-los.</p>
         </div>
-        <div class="pagehead__actions" th:if="${!#lists.isEmpty(providers)}">
-            <a th:href="@{'/providers/trash/empty'}" class="btn" style="border-color: var(--danger); color: var(--danger);" onclick="return confirm('Segur que vols buidar tota la paperera de forma permanent? Aquesta acció eliminarà tots els expedients associats i no es pot desfer.');">Buidar la paperera</a>
+        <div class="pagehead__actions" th:if="${!#lists.isEmpty(providers) or !#lists.isEmpty(deletedWorkers) or !#lists.isEmpty(deletedMachineries)}">
+            <a th:href="@{'/providers/trash/empty'}" class="btn" style="border-color: var(--danger); color: var(--danger);" onclick="return confirm('Segur que vols buidar tota la paperera de forma permanent? Això no es pot desfer.');">Buidar la paperera sencera</a>
         </div>
     </div>
 
-    <div class="table-wrap">
+    <div th:if="${!#lists.isEmpty(providers)}" class="panel panel--gap" style="margin-bottom: 32px;">
+        <div class="panel__head">
+            <div class="panel__title">🏢 Empreses esborrades</div>
+        </div>
         <div class="table-scroll">
             <table class="table-x">
                 <thead>
                 <tr>
-                    <th style="width:74px">Ref.</th>
                     <th>Empresa</th>
                     <th>NIF / CIF</th>
                     <th>Tipologia</th>
@@ -58,29 +60,86 @@
                 </thead>
                 <tbody>
                 <tr th:each="provider : ${providers}" class="row-spine row--expired">
-                    <td class="cell-id" th:text="${provider.id}"></td>
                     <td class="cell-name" th:text="${provider.name}"></td>
                     <td class="cell-mono" th:text="${provider.taxId}"></td>
                     <td th:text="${provider.providerType.description}"></td>
                     <td class="t-right">
                         <div style="display: flex; gap: 8px; justify-content: flex-end;">
                             <a th:href="@{/provider/{id}/restore(id=${provider.id})}" class="btn btn--line btn--sm">Restaura</a>
-                            <a th:href="@{/provider/{id}/hard-delete(id=${provider.id})}" class="btn btn--quiet btn--sm" style="color: var(--danger);" onclick="return confirm('Segur que vols esborrar definitivament aquesta empresa i tots els seus arxius?');">Esborra definitivament</a>
-                        </div>
-                    </td>
-                </tr>
-
-                <tr th:if="${#lists.isEmpty(providers)}">
-                    <td colspan="5">
-                        <div class="empty">
-                            <p class="empty__title">La paperera està buida</p>
-                            <p class="empty__text">No hi ha cap proveïdor esborrat actualment.</p>
+                            <a th:href="@{/provider/{id}/hard-delete(id=${provider.id})}" class="btn btn--quiet btn--sm" style="color: var(--danger);" onclick="return confirm('Esborrar empresa i arxius?');">Destrueix</a>
                         </div>
                     </td>
                 </tr>
                 </tbody>
             </table>
         </div>
+    </div>
+
+    <div th:if="${!#lists.isEmpty(deletedWorkers)}" class="panel panel--gap" style="margin-bottom: 32px;">
+        <div class="panel__head">
+            <div class="panel__title">👷 Treballadors esborrats</div>
+        </div>
+        <div class="table-scroll">
+            <table class="table-x">
+                <thead>
+                <tr>
+                    <th>Nom i Cognoms</th>
+                    <th>DNI / NIE</th>
+                    <th>Empresa Propietària</th>
+                    <th class="t-right">Accions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="worker : ${deletedWorkers}" class="row-spine row--expired">
+                    <td class="cell-name" th:text="${worker.name}"></td>
+                    <td class="cell-mono" th:text="${worker.dni}"></td>
+                    <td th:text="${worker.provider.name}"></td>
+                    <td class="t-right">
+                        <div style="display: flex; gap: 8px; justify-content: flex-end;">
+                            <a th:href="@{/provider/{pid}/workers/{wid}/restore(pid=${worker.provider.id}, wid=${worker.id})}" class="btn btn--line btn--sm">Restaura</a>
+                            <a th:href="@{/provider/{pid}/workers/{wid}/hard-delete(pid=${worker.provider.id}, wid=${worker.id})}" class="btn btn--quiet btn--sm" style="color: var(--danger);" onclick="return confirm('Esborrar treballador i el seu historial?');">Destrueix</a>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div th:if="${!#lists.isEmpty(deletedMachineries)}" class="panel panel--gap">
+        <div class="panel__head">
+            <div class="panel__title">🚜 Maquinària esborrada</div>
+        </div>
+        <div class="table-scroll">
+            <table class="table-x">
+                <thead>
+                <tr>
+                    <th>Nom Màquina</th>
+                    <th>Codi Intern</th>
+                    <th>Empresa Propietària</th>
+                    <th class="t-right">Accions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="machinery : ${deletedMachineries}" class="row-spine row--expired">
+                    <td class="cell-name" th:text="${machinery.name}"></td>
+                    <td class="cell-mono" th:text="${machinery.internalCode}"></td>
+                    <td th:text="${machinery.provider.name}"></td>
+                    <td class="t-right">
+                        <div style="display: flex; gap: 8px; justify-content: flex-end;">
+                            <a th:href="@{/provider/{pid}/machinery/{mid}/restore(pid=${machinery.provider.id}, mid=${machinery.id})}" class="btn btn--line btn--sm">Restaura</a>
+                            <a th:href="@{/provider/{pid}/machinery/{mid}/hard-delete(pid=${machinery.provider.id}, mid=${machinery.id})}" class="btn btn--quiet btn--sm" style="color: var(--danger);" onclick="return confirm('Esborrar màquina i el seu historial?');">Destrueix</a>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div th:if="${#lists.isEmpty(providers) and #lists.isEmpty(deletedWorkers) and #lists.isEmpty(deletedMachineries)}" class="empty" style="margin-top: 40px;">
+        <p class="empty__title">La paperera està buida</p>
+        <p class="empty__text">No hi ha cap element esborrat actualment.</p>
     </div>
 
 </main>

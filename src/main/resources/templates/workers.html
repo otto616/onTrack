@@ -51,7 +51,10 @@
                 </thead>
                 <tbody>
                 <tr th:each="worker : ${workers}" class="row-spine">
-                    <td class="cell-name" th:text="${worker.name}">—</td>
+                    <td class="cell-name">
+                        <span th:text="${worker.name}">—</span>
+                        <span th:if="${projectCounts.get(worker.id) > 5}" class="pill pill--warn" style="font-size: 10px; margin-left: 8px;">🔥 Treballador Freqüent</span>
+                    </td>
                     <td class="cell-mono" th:text="${worker.dni}">—</td>
                     <td th:text="${worker.phone}">—</td>
                     <td class="cell-mono" th:text="${worker.socialSecurity}">—</td>
