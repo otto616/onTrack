@@ -29,6 +29,10 @@ replay_pid*
 *.jpeg
 
 target/
+dist/
+
+# Local H2 database files
+data/
 
 .idea/
 *.iml

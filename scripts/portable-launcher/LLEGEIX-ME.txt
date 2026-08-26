@@ -1,0 +1,22 @@
+GESTOR DOCUMENTAL - Instruccions d'us
+======================================
+
+1. Fes doble clic a "Iniciar-Gestor.bat" per engegar l'aplicacio.
+   S'obrira una finestra (son els registres del servidor, es normal) i
+   al cap d'uns segons el navegador s'obrira sol a http://localhost:8080/
+
+2. Per ATURAR l'aplicacio, tanca aquella finestra.
+   Les teves dades NO es perden en tancar-la: es guarden dins d'aquesta
+   mateixa carpeta, a "data" (base de dades) i "uploads" (documents).
+
+3. Per accedir directament a la carpeta on es guarden els documents
+   pujats, fes doble clic a "Obrir-carpeta-de-documents.bat".
+
+4. NO esborris ni moguis les carpetes "app", "jre", "data" ni "uploads".
+   Si vols fer una copia de seguretat, copia tota aquesta carpeta sencera
+   a un altre lloc (per exemple, un disc extern o un Drive compartit).
+
+5. Cada usuari/ordinador te la seva propia copia de les dades (es guarden
+   en local, en aquesta carpeta). Si necessites compartir dades entre
+   diversos ordinadors, caldria copiar manualment "data" i "uploads"
+   d'un ordinador a un altre.
