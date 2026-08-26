@@ -299,12 +299,21 @@ public class ProviderController {
 
     @PostMapping("/document/{id}/history/upload")
     public String saveVersion(@PathVariable Long id,
-                              @RequestParam(value = "files", required = true) List<MultipartFile> files,
+                              @RequestParam(value = "files", required = false) List<MultipartFile> files,
+                              @RequestParam(value = "noFile", defaultValue = "false") boolean noFile,
                               @RequestParam(value = "expirationDate", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate expirationDate,
                               @RequestParam(value = "received", defaultValue = "false") boolean received) throws IOException {
         ChecklistDocument doc = checklistRepository.findById(id).orElseThrow();
 
-        if (files != null && !files.isEmpty()) {
+        if (noFile) {
+            DocumentVersion version = new DocumentVersion();
+            version.setOriginalFileName("Validat sense arxiu adjunt");
+            version.setChecklistDocument(doc);
+            version.setUploadDate(LocalDate.now());
+            version.setExpirationDate(expirationDate);
+            version = documentVersionRepository.save(version);
+            doc.getVersions().add(version);
+        } else if (files != null && !files.isEmpty()) {
             for (MultipartFile file : files) {
                 if (file.isEmpty()) continue;
 

@@ -67,8 +67,12 @@
             <div class="formgrid">
                 <div class="fg-5">
                     <label class="field__label">Selecciona els arxius (obligatori)</label>
-                    <input type="file" name="files" class="form-control" accept=".pdf,.png,.jpg,.jpeg" multiple required>
+                    <input type="file" name="files" id="filesInput" class="form-control" accept=".pdf,.png,.jpg,.jpeg" multiple required>
                     <p class="field__hint">Pots seleccionar múltiples fitxers (ex. anvers i revers).</p>
+                    <label class="check-inline" style="margin-top: 8px;">
+                        <input class="form-check-input" type="checkbox" id="noFileCheck" name="noFile">
+                        <span>No vull adjuntar cap arxiu (ho valido igualment)</span>
+                    </label>
                 </div>
                 <div class="fg-3" th:if="${document.documentType.expires}">
                     <label class="field__label">Data de caducitat</label>
@@ -140,10 +144,11 @@
                         <span th:if="${version.expirationDate == null}" class="cell-sub">Sense caducitat</span>
                     </td>
                     <td class="t-right">
-                        <div style="display: flex; gap: 8px; justify-content: flex-end;">
+                        <div style="display: flex; gap: 8px; justify-content: flex-end; align-items: center;">
+                            <span th:if="${version.fileName == null}" class="pill pill--neutral" style="font-size: 10px;">Sense arxiu</span>
                             <a th:href="@{/document/version/{vid}/edit(vid=${version.id})}" class="btn btn--line btn--sm">Edita</a>
-                            <a th:href="@{/document/version/{vid}/view(vid=${version.id})}" class="btn btn--line btn--sm" target="_blank">Obre</a>
-                            <a th:href="@{/document/version/{vid}/download(vid=${version.id})}" class="btn btn--cobalt btn--sm">Descarrega</a>
+                            <a th:if="${version.fileName != null}" th:href="@{/document/version/{vid}/view(vid=${version.id})}" class="btn btn--line btn--sm" target="_blank">Obre</a>
+                            <a th:if="${version.fileName != null}" th:href="@{/document/version/{vid}/download(vid=${version.id})}" class="btn btn--cobalt btn--sm">Descarrega</a>
                             <a th:href="@{/document/version/{vid}/delete(vid=${version.id})}" class="btn btn--quiet btn--sm" style="color: var(--danger);" onclick="return confirm('Segur que vols esborrar aquesta versió de l\'historial?');">Esborra</a>
                         </div>
                     </td>
@@ -167,5 +172,23 @@
     </div>
 </footer>
 
+<script th:inline="javascript">
+    document.addEventListener('DOMContentLoaded', function () {
+        var noFileCheck = document.getElementById('noFileCheck');
+        var filesInput = document.getElementById('filesInput');
+        if (noFileCheck && filesInput) {
+            noFileCheck.addEventListener('change', function () {
+                if (noFileCheck.checked) {
+                    filesInput.required = false;
+                    filesInput.value = '';
+                    filesInput.disabled = true;
+                } else {
+                    filesInput.required = true;
+                    filesInput.disabled = false;
+                }
+            });
+        }
+    });
+</script>
 </body>
 </html>
