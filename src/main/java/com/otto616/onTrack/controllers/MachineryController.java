@@ -3,8 +3,10 @@ package com.otto616.onTrack.controllers;
 import com.otto616.onTrack.dto.ChecklistForm;
 import com.otto616.onTrack.models.*;
 import com.otto616.onTrack.repositories.*;
+import com.otto616.onTrack.service.FileStorageService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,14 +24,16 @@ public class MachineryController {
     private final DocumentTypeRepository documentTypeRepository;
     private final ProjectRepository projectRepository;
     private final ProjectAssignmentRepository projectAssignmentRepository;
+    private final FileStorageService fileStorageService;
 
-    public MachineryController(MachineryRepository machineryRepository, ProviderRepository providerRepository, ChecklistDocumentRepository checklistRepository, DocumentTypeRepository documentTypeRepository, ProjectRepository projectRepository, ProjectAssignmentRepository projectAssignmentRepository) {
+    public MachineryController(MachineryRepository machineryRepository, ProviderRepository providerRepository, ChecklistDocumentRepository checklistRepository, DocumentTypeRepository documentTypeRepository, ProjectRepository projectRepository, ProjectAssignmentRepository projectAssignmentRepository, FileStorageService fileStorageService) {
         this.machineryRepository = machineryRepository;
         this.providerRepository = providerRepository;
         this.checklistRepository = checklistRepository;
         this.documentTypeRepository = documentTypeRepository;
         this.projectRepository = projectRepository;
         this.projectAssignmentRepository = projectAssignmentRepository;
+        this.fileStorageService = fileStorageService;
     }
 
     @GetMapping
@@ -49,13 +53,14 @@ public class MachineryController {
         return "machinery-form";
     }
 
+    @Transactional
     @PostMapping("/new")
     public String saveMachinery(@PathVariable Long providerId, @ModelAttribute Machinery machinery) {
         Provider provider = providerRepository.findById(providerId).orElseThrow();
         machinery.setProvider(provider);
         machineryRepository.save(machinery);
 
-        List<DocumentType> requiredDocs = documentTypeRepository.findByProviderType(provider.getProviderType())
+        List<DocumentType> requiredDocs = documentTypeRepository.findByProviderTypeAndCustomFalse(provider.getProviderType())
                 .stream().filter(d -> d.getCategory() == Enums.DocumentCategory.MACHINERY).toList();
 
         for (DocumentType docType : requiredDocs) {
@@ -103,23 +108,26 @@ public class MachineryController {
         return "redirect:/providers/trash";
     }
 
+    @Transactional
     @GetMapping("/{machineryId}/hard-delete")
     public String hardDeleteMachinery(@PathVariable Long providerId, @PathVariable Long machineryId) {
         List<ProjectAssignment> assignments = projectAssignmentRepository.findByMachineryIdOrderByStartDateDesc(machineryId);
         projectAssignmentRepository.deleteAll(assignments);
         List<ChecklistDocument> docs = checklistRepository.findByMachineryId(machineryId);
+        fileStorageService.deleteChecklistDocuments(docs);
         checklistRepository.deleteAll(docs);
         machineryRepository.deleteById(machineryId);
         return "redirect:/providers/trash";
     }
 
+    @Transactional
     @GetMapping("/{machineryId}/checklist")
     public String viewMachineryChecklist(@PathVariable Long providerId, @PathVariable Long machineryId, Model model) {
         Provider provider = providerRepository.findById(providerId).orElseThrow();
         Machinery machinery = machineryRepository.findById(machineryId).orElseThrow();
         List<ChecklistDocument> checklist = checklistRepository.findByMachineryId(machineryId);
 
-        List<DocumentType> requiredDocs = documentTypeRepository.findByProviderType(provider.getProviderType())
+        List<DocumentType> requiredDocs = documentTypeRepository.findByProviderTypeAndCustomFalse(provider.getProviderType())
                 .stream().filter(d -> d.getCategory() == Enums.DocumentCategory.MACHINERY).toList();
 
         for (DocumentType docType : requiredDocs) {
@@ -143,15 +151,33 @@ public class MachineryController {
         return "machinery-checklist";
     }
 
-    @PostMapping("/{machineryId}/checklist")
-    public String saveMachineryChecklist(@PathVariable Long providerId, @PathVariable Long machineryId, @ModelAttribute ChecklistForm form) {
-        if (form.getDocuments() != null) {
-            for (ChecklistDocument doc : form.getDocuments()) {
-                ChecklistDocument existingDoc = checklistRepository.findById(doc.getId()).orElseThrow();
-                existingDoc.setReceived(doc.isReceived());
-                checklistRepository.save(existingDoc);
-            }
-        }
+    // Afegeix un requisit documental específic per a AQUESTA màquina (no
+    // s'aplica a la resta de maquinària, encara que sigui del mateix proveïdor).
+    @Transactional
+    @PostMapping("/{machineryId}/checklist/custom")
+    public String addCustomMachineryDocument(@PathVariable Long providerId, @PathVariable Long machineryId,
+                                             @RequestParam("name") String name,
+                                             @RequestParam(value = "expires", defaultValue = "false") boolean expires,
+                                             @RequestParam(value = "verificationUrl", required = false) String verificationUrl) {
+        Provider provider = providerRepository.findById(providerId).orElseThrow();
+        Machinery machinery = machineryRepository.findById(machineryId).orElseThrow();
+
+        DocumentType docType = new DocumentType();
+        docType.setName(name);
+        docType.setCategory(Enums.DocumentCategory.MACHINERY);
+        docType.setProviderType(provider.getProviderType());
+        docType.setExpires(expires);
+        docType.setVerificationUrl(verificationUrl);
+        docType.setCustom(true);
+        docType = documentTypeRepository.save(docType);
+
+        ChecklistDocument chk = new ChecklistDocument();
+        chk.setProvider(provider);
+        chk.setMachinery(machinery);
+        chk.setDocumentType(docType);
+        chk.setReceived(false);
+        checklistRepository.save(chk);
+
         return "redirect:/provider/" + providerId + "/machinery/" + machineryId + "/checklist";
     }
 
@@ -167,6 +193,7 @@ public class MachineryController {
         return "machinery-projects";
     }
 
+    @Transactional
     @PostMapping("/{machineryId}/projects/new")
     public String assignProject(@PathVariable Long providerId, @PathVariable Long machineryId,
                                 @RequestParam("projectName") String projectName,

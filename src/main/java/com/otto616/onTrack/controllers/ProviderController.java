@@ -3,6 +3,7 @@ package com.otto616.onTrack.controllers;
 import com.otto616.onTrack.dto.ChecklistForm;
 import com.otto616.onTrack.models.*;
 import com.otto616.onTrack.repositories.*;
+import com.otto616.onTrack.service.FileStorageService;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -10,6 +11,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -37,8 +39,9 @@ public class ProviderController {
     private final MachineryRepository machineryRepository;
     private final ProjectRepository projectRepository;
     private final ProjectAssignmentRepository projectAssignmentRepository;
+    private final FileStorageService fileStorageService;
 
-    public ProviderController(ProviderRepository providerRepository, ChecklistDocumentRepository checklistRepository, DocumentTypeRepository documentTypeRepository, DocumentVersionRepository documentVersionRepository, WorkerRepository workerRepository, MachineryRepository machineryRepository, ProjectRepository projectRepository, ProjectAssignmentRepository projectAssignmentRepository) {
+    public ProviderController(ProviderRepository providerRepository, ChecklistDocumentRepository checklistRepository, DocumentTypeRepository documentTypeRepository, DocumentVersionRepository documentVersionRepository, WorkerRepository workerRepository, MachineryRepository machineryRepository, ProjectRepository projectRepository, ProjectAssignmentRepository projectAssignmentRepository, FileStorageService fileStorageService) {
         this.providerRepository = providerRepository;
         this.checklistRepository = checklistRepository;
         this.documentTypeRepository = documentTypeRepository;
@@ -47,6 +50,7 @@ public class ProviderController {
         this.machineryRepository = machineryRepository;
         this.projectRepository = projectRepository;
         this.projectAssignmentRepository = projectAssignmentRepository;
+        this.fileStorageService = fileStorageService;
     }
 
     @GetMapping("/api/search")
@@ -137,10 +141,18 @@ public class ProviderController {
         return "provider-form";
     }
 
+    @Transactional
     @PostMapping("/provider/new")
-    public String saveProvider(@ModelAttribute Provider provider) {
+    public String saveProvider(@ModelAttribute Provider provider, Model model) {
+        if (providerRepository.existsByTaxId(provider.getTaxId())) {
+            model.addAttribute("provider", provider);
+            model.addAttribute("providerTypes", Enums.ProviderType.values());
+            model.addAttribute("error", "Ja existeix un proveïdor amb aquest NIF/CIF.");
+            return "provider-form";
+        }
+
         providerRepository.save(provider);
-        List<DocumentType> requiredDocs = documentTypeRepository.findByProviderType(provider.getProviderType())
+        List<DocumentType> requiredDocs = documentTypeRepository.findByProviderTypeAndCustomFalse(provider.getProviderType())
                 .stream().filter(d -> d.getCategory() == Enums.DocumentCategory.COMPANY).toList();
 
         for (DocumentType docType : requiredDocs) {
@@ -160,9 +172,19 @@ public class ProviderController {
         return "provider-form";
     }
 
+    @Transactional
     @PostMapping("/provider/{id}/edit")
-    public String updateProvider(@PathVariable Long id, @ModelAttribute Provider providerForm) {
+    public String updateProvider(@PathVariable Long id, @ModelAttribute Provider providerForm, Model model) {
         Provider provider = providerRepository.findById(id).orElseThrow();
+
+        if (providerRepository.existsByTaxIdAndIdNot(providerForm.getTaxId(), id)) {
+            providerForm.setId(id);
+            model.addAttribute("provider", providerForm);
+            model.addAttribute("providerTypes", Enums.ProviderType.values());
+            model.addAttribute("error", "Ja existeix un altre proveïdor amb aquest NIF/CIF.");
+            return "provider-form";
+        }
+
         provider.setName(providerForm.getName());
         provider.setTaxId(providerForm.getTaxId());
         provider.setProviderType(providerForm.getProviderType());
@@ -198,6 +220,7 @@ public class ProviderController {
         List<ProjectAssignment> assignments = projectAssignmentRepository.findByProviderIdOrderByStartDateDesc(providerId);
         projectAssignmentRepository.deleteAll(assignments);
         List<ChecklistDocument> docs = checklistRepository.findByProviderId(providerId);
+        fileStorageService.deleteChecklistDocuments(docs);
         checklistRepository.deleteAll(docs);
         List<Worker> workers = workerRepository.findByProviderId(providerId);
         workerRepository.deleteAll(workers);
@@ -206,25 +229,31 @@ public class ProviderController {
         providerRepository.deleteById(providerId);
     }
 
+    @Transactional
     @GetMapping("/provider/{id}/hard-delete")
     public String hardDeleteProvider(@PathVariable Long id) {
         performHardDelete(id);
         return "redirect:/providers/trash";
     }
 
+    @Transactional
     @GetMapping("/providers/trash/empty")
     public String emptyTrash() {
         List<Worker> trashWorkers = workerRepository.findAll().stream().filter(w -> !w.isActive()).collect(Collectors.toList());
         for (Worker w : trashWorkers) {
             projectAssignmentRepository.deleteAll(projectAssignmentRepository.findByWorkerIdOrderByStartDateDesc(w.getId()));
-            checklistRepository.deleteAll(checklistRepository.findByWorkerId(w.getId()));
+            List<ChecklistDocument> workerDocs = checklistRepository.findByWorkerId(w.getId());
+            fileStorageService.deleteChecklistDocuments(workerDocs);
+            checklistRepository.deleteAll(workerDocs);
             workerRepository.delete(w);
         }
 
         List<Machinery> trashMachinery = machineryRepository.findAll().stream().filter(m -> !m.isActive()).collect(Collectors.toList());
         for (Machinery m : trashMachinery) {
             projectAssignmentRepository.deleteAll(projectAssignmentRepository.findByMachineryIdOrderByStartDateDesc(m.getId()));
-            checklistRepository.deleteAll(checklistRepository.findByMachineryId(m.getId()));
+            List<ChecklistDocument> machineryDocs = checklistRepository.findByMachineryId(m.getId());
+            fileStorageService.deleteChecklistDocuments(machineryDocs);
+            checklistRepository.deleteAll(machineryDocs);
             machineryRepository.delete(m);
         }
 
@@ -236,13 +265,14 @@ public class ProviderController {
         return "redirect:/providers/trash";
     }
 
+    @Transactional
     @GetMapping("/provider/{id}/checklist")
     public String viewChecklist(@PathVariable Long id, Model model) {
         Provider provider = providerRepository.findById(id).orElseThrow();
         List<ChecklistDocument> checklist = checklistRepository.findByProviderId(id).stream()
                 .filter(c -> c.getWorker() == null && c.getMachinery() == null).toList();
 
-        List<DocumentType> requiredDocs = documentTypeRepository.findByProviderType(provider.getProviderType())
+        List<DocumentType> requiredDocs = documentTypeRepository.findByProviderTypeAndCustomFalse(provider.getProviderType())
                 .stream().filter(d -> d.getCategory() == Enums.DocumentCategory.COMPANY).toList();
 
         for (DocumentType docType : requiredDocs) {
@@ -267,6 +297,7 @@ public class ProviderController {
         return "checklist";
     }
 
+    @Transactional
     @PostMapping("/provider/{id}/checklist")
     public String saveChecklist(@PathVariable Long id, @ModelAttribute ChecklistForm form) {
         if (form.getDocuments() != null) {
@@ -276,6 +307,34 @@ public class ProviderController {
                 checklistRepository.save(existingDoc);
             }
         }
+        return "redirect:/provider/" + id + "/checklist";
+    }
+
+    // Afegeix un requisit documental específic per a AQUESTA empresa (no
+    // s'aplica a la resta de proveïdors, encara que siguin de la mateixa tipologia).
+    @Transactional
+    @PostMapping("/provider/{id}/checklist/custom")
+    public String addCustomProviderDocument(@PathVariable Long id,
+                                            @RequestParam("name") String name,
+                                            @RequestParam(value = "expires", defaultValue = "false") boolean expires,
+                                            @RequestParam(value = "verificationUrl", required = false) String verificationUrl) {
+        Provider provider = providerRepository.findById(id).orElseThrow();
+
+        DocumentType docType = new DocumentType();
+        docType.setName(name);
+        docType.setCategory(Enums.DocumentCategory.COMPANY);
+        docType.setProviderType(provider.getProviderType());
+        docType.setExpires(expires);
+        docType.setVerificationUrl(verificationUrl);
+        docType.setCustom(true);
+        docType = documentTypeRepository.save(docType);
+
+        ChecklistDocument chk = new ChecklistDocument();
+        chk.setProvider(provider);
+        chk.setDocumentType(docType);
+        chk.setReceived(false);
+        checklistRepository.save(chk);
+
         return "redirect:/provider/" + id + "/checklist";
     }
 
@@ -290,6 +349,28 @@ public class ProviderController {
         return "redirect:/provider/" + doc.getProvider().getId() + "/checklist";
     }
 
+    // Elimina un requisit documental específic (mai un del catàleg general: aquests
+    // es tornarien a generar sols en carregar la pàgina, així que aquí es protegeixen).
+    @Transactional
+    @GetMapping("/document/{id}/delete-custom")
+    public String deleteCustomDocument(@PathVariable Long id) {
+        ChecklistDocument doc = checklistRepository.findById(id).orElseThrow();
+        Long providerId = doc.getProvider().getId();
+        Long workerId = doc.getWorker() != null ? doc.getWorker().getId() : null;
+        Long machineryId = doc.getMachinery() != null ? doc.getMachinery().getId() : null;
+
+        if (doc.getDocumentType().isCustom()) {
+            DocumentType docType = doc.getDocumentType();
+            fileStorageService.deleteVersions(doc.getVersions());
+            checklistRepository.delete(doc);
+            documentTypeRepository.delete(docType);
+        }
+
+        if (workerId != null) return "redirect:/provider/" + providerId + "/workers/" + workerId + "/checklist";
+        if (machineryId != null) return "redirect:/provider/" + providerId + "/machinery/" + machineryId + "/checklist";
+        return "redirect:/provider/" + providerId + "/checklist";
+    }
+
     @GetMapping("/document/{id}/history")
     public String viewHistory(@PathVariable Long id, Model model) {
         ChecklistDocument doc = checklistRepository.findById(id).orElseThrow();
@@ -297,6 +378,7 @@ public class ProviderController {
         return "document-history";
     }
 
+    @Transactional
     @PostMapping("/document/{id}/history/upload")
     public String saveVersion(@PathVariable Long id,
                               @RequestParam(value = "files", required = false) List<MultipartFile> files,
@@ -318,12 +400,7 @@ public class ProviderController {
                 if (file.isEmpty()) continue;
 
                 DocumentVersion version = new DocumentVersion();
-                String uploadDir = "uploads/";
-                Files.createDirectories(Paths.get(uploadDir));
-                String uniquePrefix = System.currentTimeMillis() + "_";
-                String storedFileName = id + "_" + uniquePrefix + file.getOriginalFilename();
-                Path path = Paths.get(uploadDir + storedFileName);
-                Files.write(path, file.getBytes());
+                String storedFileName = fileStorageService.store(file, String.valueOf(id));
 
                 version.setFileName(storedFileName);
                 version.setOriginalFileName(file.getOriginalFilename());
@@ -382,6 +459,7 @@ public class ProviderController {
         return "document-history";
     }
 
+    @Transactional
     @PostMapping("/document/version/{versionId}/edit")
     public String updateVersion(@PathVariable Long versionId,
                                 @RequestParam(value = "originalFileName", required = true) String originalFileName,
@@ -393,14 +471,11 @@ public class ProviderController {
         ChecklistDocument doc = version.getChecklistDocument();
 
         if (file != null && !file.isEmpty()) {
-            String uploadDir = "uploads/";
-            Files.createDirectories(Paths.get(uploadDir));
-            String uniquePrefix = System.currentTimeMillis() + "_";
-            String storedFileName = doc.getId() + "_" + uniquePrefix + file.getOriginalFilename();
-            Path path = Paths.get(uploadDir + storedFileName);
-            Files.write(path, file.getBytes());
-
+            String oldFileName = version.getFileName();
+            String storedFileName = fileStorageService.store(file, String.valueOf(doc.getId()));
             version.setFileName(storedFileName);
+            // L'arxiu antic queda substituït pel nou: s'esborra perquè no quedi orfe al disc.
+            fileStorageService.deleteIfPresent(oldFileName);
         }
 
         version.setOriginalFileName(originalFileName);
@@ -414,12 +489,14 @@ public class ProviderController {
         return "redirect:/document/" + doc.getId() + "/history";
     }
 
+    @Transactional
     @GetMapping("/document/version/{versionId}/delete")
     public String deleteVersion(@PathVariable Long versionId) {
         DocumentVersion version = documentVersionRepository.findById(versionId).orElseThrow();
         ChecklistDocument doc = version.getChecklistDocument();
 
         doc.getVersions().remove(version);
+        fileStorageService.deleteIfPresent(version.getFileName());
         documentVersionRepository.delete(version);
 
         doc.updateExpirationDateFromVersions();
@@ -442,6 +519,7 @@ public class ProviderController {
         return "provider-projects";
     }
 
+    @Transactional
     @PostMapping("/provider/{id}/projects/new")
     public String assignProviderProject(@PathVariable Long id,
                                         @RequestParam("projectName") String projectName,

@@ -20,7 +20,9 @@ public class CatalogController {
 
     @GetMapping("/catalog")
     public String viewCatalog(Model model) {
-        model.addAttribute("documents", documentTypeRepository.findAll());
+        // Només es llisten els documents "generals" del catàleg; els específics
+        // (creats des d'un treballador/màquina/empresa concrets) no hi pertanyen.
+        model.addAttribute("documents", documentTypeRepository.findByCustomFalse());
         model.addAttribute("newDocument", new DocumentType());
         model.addAttribute("clientTypes", Enums.ProviderType.values());
         model.addAttribute("categories", Enums.DocumentCategory.values());

@@ -40,6 +40,7 @@
             <span class="eyebrow" th:text="${document.provider.name}">Proveïdor</span>
             <div style="display: flex; align-items: center; gap: 12px;">
                 <h1 class="pagehead__title" th:text="${document.documentType.name}">Document</h1>
+                <span th:if="${document.documentType.custom}" class="pill pill--neutral pill--plain">Específic</span>
                 <a th:if="${document.documentType.verificationUrl != null and !document.documentType.verificationUrl.isEmpty()}" th:href="${document.documentType.verificationUrl}" target="_blank" rel="noopener" class="tag" style="margin-top: 4px;">URL de verificació oficial &nearr;</a>
             </div>
             <p class="pagehead__sub" style="margin-top: 8px;">
@@ -69,10 +70,6 @@
                     <label class="field__label">Selecciona els arxius (obligatori)</label>
                     <input type="file" name="files" id="filesInput" class="form-control" accept=".pdf,.png,.jpg,.jpeg" multiple required>
                     <p class="field__hint">Pots seleccionar múltiples fitxers (ex. anvers i revers).</p>
-                    <label class="check-inline" style="margin-top: 8px;">
-                        <input class="form-check-input" type="checkbox" id="noFileCheck" name="noFile">
-                        <span>No vull adjuntar cap arxiu (ho valido igualment)</span>
-                    </label>
                 </div>
                 <div class="fg-3" th:if="${document.documentType.expires}">
                     <label class="field__label">Data de caducitat</label>
@@ -89,16 +86,22 @@
                     <label class="field__label field__label--ghost" aria-hidden="true"></label>
                     <button type="submit" class="btn btn--ink" style="width: 100%;">Puja-ho</button>
                 </div>
+                <div class="fg-12">
+                    <label class="check-inline">
+                        <input class="form-check-input" type="checkbox" id="noFileCheck" name="noFile">
+                        <span>No vull adjuntar cap arxiu (ho valido igualment)</span>
+                    </label>
+                </div>
             </div>
         </form>
 
         <form th:if="${editVersion != null}" th:action="@{/document/version/{vid}/edit(vid=${editVersion.id})}" method="post" enctype="multipart/form-data" class="panel__body">
             <div class="formgrid">
-                <div class="fg-3">
+                <div th:class="${document.documentType.expires ? 'fg-3' : 'fg-4'}">
                     <label class="field__label">Nom del document</label>
                     <input type="text" name="originalFileName" class="form-control" th:value="${editVersion.originalFileName}" required>
                 </div>
-                <div class="fg-3">
+                <div th:class="${document.documentType.expires ? 'fg-3' : 'fg-4'}">
                     <label class="field__label">Nou arxiu (opcional)</label>
                     <input type="file" name="file" class="form-control" accept=".pdf,.png,.jpg,.jpeg">
                 </div>
@@ -106,7 +109,7 @@
                     <label class="field__label">Data de caducitat</label>
                     <input type="date" name="expirationDate" class="form-control" th:value="${editVersion.expirationDate}">
                 </div>
-                <div th:class="${document.documentType.expires ? 'fg-2 field--check' : 'fg-2 field--check'}">
+                <div class="fg-2 field--check">
                     <span class="field__label field__label--ghost" aria-hidden="true"></span>
                     <label class="check-inline">
                         <input class="form-check-input" type="checkbox" name="received" th:checked="${document.received}">

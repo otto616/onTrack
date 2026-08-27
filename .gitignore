@@ -34,6 +34,12 @@ dist/
 # Local H2 database files
 data/
 
+# Fitxers pujats pels usuaris (documents, certificats...). Abans només
+# s'ignoraven per extensió (*.pdf, *.png...); com que el servidor no
+# valida el tipus real de l'arxiu, això és més fiable: tota la carpeta
+# queda fora del control de versions.
+uploads/
+
 .idea/
 *.iml
 

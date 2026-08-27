@@ -54,7 +54,10 @@
                 </thead>
                 <tbody>
                 <tr th:each="doc : ${form.documents}" class="row-spine" th:classappend="${doc.exempt ? 'row--disabled' : (doc.status == 'EXPIRED' ? 'row--expired' : (doc.status == 'EXPIRING_SOON' ? 'row--warn' : (doc.status == 'OK' ? 'row--ok' : '')))}">
-                    <td><span class="cell-name" th:style="${doc.exempt ? 'text-decoration: line-through; color: #999;' : ''}" th:text="${doc.documentType.name}"></span></td>
+                    <td>
+                        <span class="cell-name" th:style="${doc.exempt ? 'text-decoration: line-through; color: #999;' : ''}" th:text="${doc.documentType.name}"></span>
+                        <span th:if="${doc.documentType.custom}" class="pill pill--neutral pill--plain" style="margin-left: 6px;">Específic</span>
+                    </td>
                     <td class="t-center">
                         <span th:if="${doc.status == 'EXEMPT'}" class="pill pill--neutral">No aplica</span>
                         <span th:if="${doc.status == 'OK'}" class="pill pill--ok">En vigor</span>
@@ -66,6 +69,7 @@
                         <a th:href="@{/document/{id}/toggle-exempt(id=${doc.id})}" class="btn btn--sm" th:classappend="${doc.exempt ? 'btn--ink' : 'btn--quiet'}" th:text="${doc.exempt ? 'Activa' : 'Ignora'}"></a>
                         <a th:if="${doc.fileName == null and !doc.exempt}" th:href="@{/document/{id}/history(id=${doc.id})}" class="btn btn--line btn--sm">+ Puja</a>
                         <a th:if="${doc.fileName != null and !doc.exempt}" th:href="@{/document/{id}/history(id=${doc.id})}" class="btn btn--cobalt btn--sm">Obre</a>
+                        <a th:if="${doc.documentType.custom}" th:href="@{/document/{id}/delete-custom(id=${doc.id})}" class="btn btn--quiet btn--sm" style="color: var(--danger);" onclick="return confirm('Eliminar aquest document específic? Es perdrà tot el seu historial d\'arxius.');">Elimina</a>
                     </td>
                     <td class="t-center">
                         <input th:if="${!doc.exempt}" class="form-check-input" type="checkbox" th:checked="${doc.received}" disabled />
@@ -78,6 +82,39 @@
                 </tbody>
             </table>
         </div>
+    </div>
+
+    <div class="panel panel--gap" style="margin-top: 28px;">
+        <div class="panel__head">
+            <div>
+                <span class="eyebrow">Específic d'aquest treballador</span>
+                <div class="panel__title">Afegeix un document específic</div>
+            </div>
+            <span class="panel__note">Només s'exigirà a aquest treballador, no a la resta de l'equip</span>
+        </div>
+        <form th:action="@{/provider/{pid}/workers/{wid}/checklist/custom(pid=${provider.id}, wid=${worker.id})}" method="post" class="panel__body">
+            <div class="formgrid">
+                <div class="fg-5">
+                    <label class="field__label" for="customDocName">Nom del document</label>
+                    <input type="text" id="customDocName" name="name" class="form-control" placeholder="Ex.: Carnet d'operador de grua" required>
+                </div>
+                <div class="fg-3">
+                    <label class="field__label" for="customDocUrl">URL de verificació</label>
+                    <input type="url" id="customDocUrl" name="verificationUrl" class="form-control" placeholder="https://…">
+                </div>
+                <div class="fg-2 field--check">
+                    <span class="field__label field__label--ghost" aria-hidden="true"></span>
+                    <label class="check-inline" for="customDocExpires">
+                        <input class="form-check-input" type="checkbox" name="expires" id="customDocExpires">
+                        <span>Caduca</span>
+                    </label>
+                </div>
+                <div class="fg-2">
+                    <label class="field__label field__label--ghost" aria-hidden="true"></label>
+                    <button type="submit" class="btn btn--ink" style="width: 100%;">Afegeix</button>
+                </div>
+            </div>
+        </form>
     </div>
 </main>
 </body>

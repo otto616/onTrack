@@ -22,9 +22,9 @@
     --danger:     #A32219;  --danger-bg:  #FBE9E7;  --danger-line: #E6A9A2;
     --neutral:    #5A6880;  --neutral-bg: #EDEFF3;  --neutral-line:#C3CBD8;
 
-    --hover-tint:        rgba(16, 28, 51, .06);
-    --hover-tint-strong: rgba(16, 28, 51, .10);
-    --hover-veil:        rgba(255, 255, 255, .10);
+    --hover-tint:        rgba(16, 28, 51, .09);
+    --hover-tint-strong: rgba(16, 28, 51, .15);
+    --hover-veil:        rgba(255, 255, 255, .14);
 
     --line-3:         #B0B9C7;
     --ink-hover:      #1E2B45;
@@ -532,7 +532,7 @@ table.table-x tbody tr:hover {
     cursor: pointer;
     white-space: nowrap;
     text-decoration: none;
-    transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .08s ease;
+    transition: background-color .22s ease-out, border-color .22s ease-out, color .22s ease-out, box-shadow .22s ease-out, transform .15s ease-out;
 }
 
 .btn:hover {
@@ -540,11 +540,13 @@ table.table-x tbody tr:hover {
     border-color: var(--btn-bd-hover);
     color: var(--btn-fg-hover);
     text-decoration: none;
+    transform: translateY(-1px);
 }
 
 .btn:active {
     background-color: var(--btn-bg-active);
     transform: translateY(1px);
+    transition-duration: .08s;
 }
 
 .btn:disabled,
@@ -573,6 +575,11 @@ table.table-x tbody tr:hover {
     --btn-bg-active: var(--cobalt-dk);
 }
 
+.btn--ink:hover,
+.btn--cobalt:hover {
+    box-shadow: 0 4px 10px -4px rgba(16, 28, 51, .35);
+}
+
 .btn--line {
     --btn-bg: var(--surface);
     --btn-fg: var(--ink-2);
@@ -589,7 +596,7 @@ table.table-x tbody tr:hover {
     --btn-bd: transparent;
     --btn-bg-hover: var(--hover-tint);
     --btn-fg-hover: var(--ink);
-    --btn-bd-hover: transparent;
+    --btn-bd-hover: var(--line-2);
     --btn-bg-active: var(--hover-tint-strong);
 }
 
@@ -821,6 +828,7 @@ input[type="file"].form-control::file-selector-button:hover {
         background-color: var(--btn-bg);
         border-color: var(--btn-bd);
         color: var(--btn-fg);
+        transform: none;
     }
     table.table-x tbody tr:hover,
     .notice__toggle:hover,

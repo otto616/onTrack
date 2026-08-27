@@ -73,14 +73,14 @@
           </select>
         </div>
 
-        <div class="fg-5">
+        <div class="fg-6">
           <label class="field__label" for="docUrl">URL de verificació</label>
           <input type="url" id="docUrl" class="form-control" th:field="*{verificationUrl}"
                  placeholder="https://…">
           <p class="field__hint">Opcional. Enllaç oficial per comprovar el document.</p>
         </div>
 
-        <div class="fg-4 field--check">
+        <div class="fg-6 field--check">
           <span class="field__label field__label--ghost" aria-hidden="true"></span>
           <label class="check-inline" for="expiresCheck">
             <input class="form-check-input" type="checkbox" th:field="*{expires}" id="expiresCheck">
@@ -96,6 +96,52 @@
 
       </div>
     </form>
+  </div>
+
+  <div class="table-wrap">
+    <div class="panel__head">
+      <div>
+        <span class="eyebrow">Catàleg actual</span>
+        <div class="panel__title">Documents generals</div>
+      </div>
+      <span class="panel__note" th:text="|${#lists.size(documents)} documents|"></span>
+    </div>
+    <div class="table-scroll">
+      <table class="table-x">
+        <thead>
+        <tr>
+          <th>Document</th>
+          <th>Categoria</th>
+          <th>Tipologia de proveïdor</th>
+          <th class="t-center">Caduca</th>
+          <th>Verificació</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="doc : ${documents}" class="row-spine">
+          <td class="cell-name" th:text="${doc.name}">Document</td>
+          <td th:text="${doc.category.description}">Categoria</td>
+          <td th:text="${doc.providerType.description}">Tipologia</td>
+          <td class="t-center">
+            <span th:if="${doc.expires}" class="pill pill--neutral">Sí</span>
+            <span th:unless="${doc.expires}" class="cell-sub">No</span>
+          </td>
+          <td>
+            <a th:if="${doc.verificationUrl != null and !doc.verificationUrl.isEmpty()}" th:href="${doc.verificationUrl}" target="_blank" rel="noopener" class="tag">Enllaç &nearr;</a>
+            <span th:if="${doc.verificationUrl == null or doc.verificationUrl.isEmpty()}" class="cell-sub">—</span>
+          </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(documents)}">
+          <td colspan="5">
+            <div class="empty">
+              <p class="empty__title">Cap document al catàleg</p>
+              <p class="empty__text">Afegeix-ne un des del formulari de dalt.</p>
+            </div>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 
 </main>

@@ -21,6 +21,12 @@ public class DocumentType {
 
     private String verificationUrl;
 
+    // Document specific to a single worker/machinery/provider (not part of the
+    // shared catalog matched by provider type), so it is never auto-applied
+    // to any other worker, machine or company.
+    @Column(name = "is_custom", nullable = false, columnDefinition = "boolean default false")
+    private boolean custom = false;
+
     public DocumentType() {}
 
     public Long getId() { return id; }
@@ -40,4 +46,7 @@ public class DocumentType {
 
     public String getVerificationUrl() { return verificationUrl; }
     public void setVerificationUrl(String verificationUrl) { this.verificationUrl = verificationUrl; }
+
+    public boolean isCustom() { return custom; }
+    public void setCustom(boolean custom) { this.custom = custom; }
 }

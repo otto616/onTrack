@@ -4,6 +4,7 @@ import com.otto616.onTrack.models.*;
 import com.otto616.onTrack.repositories.*;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
@@ -99,6 +100,7 @@ public class ProjectController {
         return "projects";
     }
 
+    @Transactional
     @PostMapping("/projects/assignment/new")
     public String assignGlobalProject(@RequestParam("projectName") String projectName,
                                       @RequestParam("startDate") @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate startDate,
@@ -172,6 +174,7 @@ public class ProjectController {
         return "redirect:/projects/catalog";
     }
 
+    @Transactional
     @GetMapping("/projects/catalog/{id}/delete")
     public String deleteProject(@PathVariable Long id) {
         Project project = projectRepository.findById(id).orElseThrow();
